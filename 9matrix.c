@@ -38,10 +38,9 @@ eresized(int new)
         sysfatal("malloc failed");
 
     for(int i = 0; i < cols; i++){
-        /* start off-screen so they fall in like real rain, not pop in middle */
-        lengths[i] = 15 + nrand(20); /* LONG trails now, 15-35 */
-        drops[i] = -nrand(rows); /* start above screen */
-        speeds[i] = 2 + nrand(3); /* 2,3,4 = SLOW, bigger = slower */
+        lengths[i] = 15 + nrand(20);
+        drops[i] = nrand(rows); /* START ON SCREEN, not above it */
+        speeds[i] = 2 + nrand(3);
         counters[i] = 0;
     }
     for(int i = 0; i < cols * rows; i++)
@@ -71,23 +70,19 @@ drawframe(void)
         int heady = drops[i];
         int tail = heady - lengths[i];
 
-        /* 1. erase tail, ONLY this, no redraw */
         if(tail >= 0 && tail < rows){
             Point tp = Pt(x, screen->r.min.y + tail * charh);
             draw(screen, Rect(tp.x, tp.y, tp.x + charw, tp.y + charh), bg, nil, ZP);
         }
 
-        /* 2. fade old head to green, ONLY once, not every frame */
         int oldhead = heady - 1;
         if(oldhead >= 0 && oldhead < rows){
             Point op = Pt(x, screen->r.min.y + oldhead * charh);
             buf[0] = grid[i*rows + oldhead];
-            /* erase white, draw green - only for this one cell */
             draw(screen, Rect(op.x, op.y, op.x + charw, op.y + charh), bg, nil, ZP);
             string(screen, op, green, ZP, font, buf);
         }
 
-        /* 3. draw new head white */
         if(heady >= 0 && heady < rows){
             grid[i*rows + heady] = chars[nrand(len)];
             Point hp = Pt(x, screen->r.min.y + heady * charh);
@@ -97,7 +92,7 @@ drawframe(void)
 
         drops[i]++;
         if(drops[i] >= rows + lengths[i]){
-            drops[i] = -nrand(10);
+            drops[i] = 0; /* restart at top, not above screen */
             lengths[i] = 15 + nrand(20);
             speeds[i] = 2 + nrand(3);
         }
@@ -121,7 +116,7 @@ main(int argc, char *argv[])
 
     eresized(0);
     einit(Emouse|Ekeyboard);
-    etimer(0, 90); /* SLOWER - 90ms not 45ms */
+    etimer(0, 70);
 
     Event e;
     for(;;){
