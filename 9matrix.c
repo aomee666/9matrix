@@ -13,6 +13,8 @@ eresized(int new)
     if(new && getwindow(display, Refnone) < 0)
         sysfatal("can't reattach to window");
 
+    if(screen == nil)
+        return;
     if(font == nil)
         return;
     if(font->width <= 0 || font->height <= 0)
@@ -34,7 +36,9 @@ eresized(int new)
     for(int i = 0; i < cols; i++)
         drops[i] = nrand(rows);
 
-    draw(screen, screen->r, bg, nil, ZP);
+    /* don't draw if bg doesn't exist yet, initdraw calls us too early */
+    if(bg != nil)
+        draw(screen, screen->r, bg, nil, ZP);
 }
 
 void
