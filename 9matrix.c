@@ -1,6 +1,7 @@
 #include <u.h>
 #include <libc.h>
 #include <draw.h>
+#include <event.h>
 
 Image *fg, *bg, *head;
 int *drops;
@@ -36,9 +37,47 @@ eresized(int new)
     for(int i = 0; i < cols; i++)
         drops[i] = nrand(rows);
 
-    /* don't draw if bg doesn't exist yet, initdraw calls us too early */
     if(bg != nil)
         draw(screen, screen->r, bg, nil, ZP);
+}
+
+void
+drawframe(void)
+{
+    if(rows <= 0 || cols <= 0 || drops == nil)
+        return;
+
+    char buf[2];
+    buf[1] = 0;
+    int len = strlen(chars);
+
+    for(int i = 0; i < cols; i++){
+        int x = screen->r.min.x + i * font->width;
+        int y = screen->r.min.y + drops[i] * font->height;
+        Point p = Pt(x, y);
+
+        int prev = drops[i] - 1;
+        if(prev >= 0 && prev < rows){
+            Point prevp = Pt(x, screen->r.min.y + prev * font->height);
+            buf[0] = chars[nrand(len)];
+            draw(screen, Rect(prevp.x, prevp.y, prevp.x + font->width, prevp.y + font->height), bg, nil, ZP);
+            string(screen, prevp, fg, ZP, font, buf);
+        }
+
+        int tail = drops[i] - 12;
+        if(tail >= 0 && tail < rows){
+            Point tailp = Pt(x, screen->r.min.y + tail * font->height);
+            draw(screen, Rect(tailp.x, tailp.y, tailp.x + font->width, tailp.y + font->height), bg, nil, ZP);
+        }
+
+        buf[0] = chars[nrand(len)];
+        string(screen, p, head, ZP, font, buf);
+
+        drops[i] = (drops[i] + 1) % rows;
+        if(nrand(100) > 98)
+            drops[i] = 0;
+    }
+    flushimage(display, 1);
 }
 
 void
@@ -61,44 +100,21 @@ main(int argc, char *argv[])
 
     eresized(0);
 
-    char buf[2];
-    buf[1] = 0;
-    int len = strlen(chars);
+    einit(Emouse|Ekeyboard);
+    etimer(0, 65);
 
+    Event e;
     for(;;){
-        if(rows <= 0 || cols <= 0 || drops == nil){
-            sleep(50);
-            continue;
+        int n = event(&e);
+        if(n & Ekeyboard){
+            if(e.kbdc == 'q' || e.kbdc == 0x1b)
+                exits(nil);
         }
-
-        for(int i = 0; i < cols; i++){
-            int x = screen->r.min.x + i * font->width;
-            int y = screen->r.min.y + drops[i] * font->height;
-            Point p = Pt(x, y);
-
-            int prev = drops[i] - 1;
-            if(prev >= 0 && prev < rows){
-                Point prevp = Pt(x, screen->r.min.y + prev * font->height);
-                buf[0] = chars[nrand(len)];
-                draw(screen, Rect(prevp.x, prevp.y, prevp.x + font->width, prevp.y + font->height), bg, nil, ZP);
-                string(screen, prevp, fg, ZP, font, buf);
-            }
-
-            int tail = drops[i] - 12;
-            if(tail >= 0 && tail < rows){
-                Point tailp = Pt(x, screen->r.min.y + tail * font->height);
-                draw(screen, Rect(tailp.x, tailp.y, tailp.x + font->width, tailp.y + font->height), bg, nil, ZP);
-            }
-
-            buf[0] = chars[nrand(len)];
-            string(screen, p, head, ZP, font, buf);
-
-            drops[i] = (drops[i] + 1) % rows;
-            if(nrand(100) > 98)
-                drops[i] = 0;
+        if(n & Emouse){
+            if(e.mouse.buttons & 4)
+                exits(nil);
         }
-
-        flushimage(display, 1);
-        sleep(65);
+        /* timer or any event, draw a frame */
+        drawframe();
     }
 }
