@@ -107,11 +107,8 @@ main(int argc, char *argv[])
     for(;;){
         int n = event(&e);
 
-        /* check if Rio resized us, Refnone = don't block */
         if(getwindow(display, Refnone) >= 0){
             eresized(0);
-            
-        }
         }
         if(n & Ekeyboard){
             if(e.kbdc == 'q' || e.kbdc == 0x1b)
@@ -124,3 +121,4 @@ main(int argc, char *argv[])
         drawframe();
     }
 }
+        
