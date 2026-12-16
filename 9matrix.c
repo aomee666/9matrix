@@ -3,12 +3,12 @@
 #include <draw.h>
 #include <event.h>
 
-Image *bg, *bright, *mid, *dim, *head;
+Image *bg, *green, *head;
 int *drops, *speeds, *lengths, *counters;
 char *grid;
 int cols, rows;
 int charw, charh;
-char *chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz<>:;!@#$%^&*";
+char *chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789<>*+-=:;!@#$%^&";
 
 void
 eresized(int new)
@@ -38,9 +38,10 @@ eresized(int new)
         sysfatal("malloc failed");
 
     for(int i = 0; i < cols; i++){
-        drops[i] = nrand(rows);
-        speeds[i] = 1 + nrand(3); /* 1 = fast, 3 = slow */
-        lengths[i] = 5 + nrand(15); /* random trail length */
+        /* start off-screen so they fall in like real rain, not pop in middle */
+        lengths[i] = 15 + nrand(20); /* LONG trails now, 15-35 */
+        drops[i] = -nrand(rows); /* start above screen */
+        speeds[i] = 2 + nrand(3); /* 2,3,4 = SLOW, bigger = slower */
         counters[i] = 0;
     }
     for(int i = 0; i < cols * rows; i++)
@@ -61,7 +62,6 @@ drawframe(void)
     int len = strlen(chars);
 
     for(int i = 0; i < cols; i++){
-        /* different speed per column, like real cmatrix */
         counters[i]++;
         if(counters[i] < speeds[i])
             continue;
@@ -71,37 +71,23 @@ drawframe(void)
         int heady = drops[i];
         int tail = heady - lengths[i];
 
-        /* erase old tail */
+        /* 1. erase tail, ONLY this, no redraw */
         if(tail >= 0 && tail < rows){
             Point tp = Pt(x, screen->r.min.y + tail * charh);
             draw(screen, Rect(tp.x, tp.y, tp.x + charw, tp.y + charh), bg, nil, ZP);
         }
 
-        /* fade the old head to bright green, keep same char, don't change it */
-        if(heady-1 >= 0 && heady-1 < rows){
-            Point pp = Pt(x, screen->r.min.y + (heady-1) * charh);
-            buf[0] = grid[i*rows + (heady-1)];
-            /* erase then redraw same char in green */
-            draw(screen, Rect(pp.x, pp.y, pp.x + charw, pp.y + charh), bg, nil, ZP);
-            string(screen, pp, bright, ZP, font, buf);
+        /* 2. fade old head to green, ONLY once, not every frame */
+        int oldhead = heady - 1;
+        if(oldhead >= 0 && oldhead < rows){
+            Point op = Pt(x, screen->r.min.y + oldhead * charh);
+            buf[0] = grid[i*rows + oldhead];
+            /* erase white, draw green - only for this one cell */
+            draw(screen, Rect(op.x, op.y, op.x + charw, op.y + charh), bg, nil, ZP);
+            string(screen, op, green, ZP, font, buf);
         }
 
-        /* dim the middle of the trail */
-        int midpos = heady - lengths[i]/2;
-        if(midpos >= 0 && midpos < rows){
-            Point mp = Pt(x, screen->r.min.y + midpos * charh);
-            buf[0] = grid[i*rows + midpos];
-            draw(screen, Rect(mp.x, mp.y, mp.x + charw, mp.y + charh), bg, nil, ZP);
-            string(screen, mp, dim, ZP, font, buf);
-        }
-
-        /* randomly mutate one char in the trail sometimes, like cmatrix does */
-        if(nrand(100) < 5){
-            int mut = nrand(rows);
-            grid[i*rows + mut] = chars[nrand(len)];
-        }
-
-        /* draw new bright head */
+        /* 3. draw new head white */
         if(heady >= 0 && heady < rows){
             grid[i*rows + heady] = chars[nrand(len)];
             Point hp = Pt(x, screen->r.min.y + heady * charh);
@@ -111,9 +97,9 @@ drawframe(void)
 
         drops[i]++;
         if(drops[i] >= rows + lengths[i]){
-            drops[i] = 0;
-            lengths[i] = 5 + nrand(15);
-            speeds[i] = 1 + nrand(3);
+            drops[i] = -nrand(10);
+            lengths[i] = 15 + nrand(20);
+            speeds[i] = 2 + nrand(3);
         }
     }
     flushimage(display, 1);
@@ -128,16 +114,14 @@ main(int argc, char *argv[])
         sysfatal("initdraw failed");
 
     bg = allocimage(display, Rect(0,0,1,1), screen->chan, 1, 0x000000FF);
-    bright = allocimage(display, Rect(0,0,1,1), screen->chan, 1, 0x00FF00FF);
-    mid = allocimage(display, Rect(0,0,1,1), screen->chan, 1, 0x00AA00FF);
-    dim = allocimage(display, Rect(0,0,1,1), screen->chan, 1, 0x004400FF);
+    green = allocimage(display, Rect(0,0,1,1), screen->chan, 1, 0x00FF00FF);
     head = allocimage(display, Rect(0,0,1,1), screen->chan, 1, 0xFFFFFFFF);
-    if(bg == nil || bright == nil || dim == nil || head == nil)
+    if(bg == nil || green == nil || head == nil)
         sysfatal("allocimage failed");
 
     eresized(0);
     einit(Emouse|Ekeyboard);
-    etimer(0, 45);
+    etimer(0, 90); /* SLOWER - 90ms not 45ms */
 
     Event e;
     for(;;){
