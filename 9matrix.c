@@ -107,9 +107,11 @@ main(int argc, char *argv[])
     for(;;){
         int n = event(&e);
 
-        /* THIS WAS THE BUG - you have to handle resize */
-        if(n & Eresize){
-            eresized(1);
+        /* check if Rio resized us, Refnone = don't block */
+        if(getwindow(display, Refnone) >= 0){
+            eresized(0);
+            
+        }
         }
         if(n & Ekeyboard){
             if(e.kbdc == 'q' || e.kbdc == 0x1b)
