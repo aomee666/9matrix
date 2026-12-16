@@ -6,6 +6,7 @@
 Image *fg, *bg, *head;
 int *drops;
 int cols, rows;
+int charw, charh;
 char *chars = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
 void
@@ -18,11 +19,17 @@ eresized(int new)
         return;
     if(font == nil)
         return;
-    if(font->width <= 0 || font->height <= 0)
-        return;
 
-    cols = Dx(screen->r) / font->width;
-    rows = Dy(screen->r) / font->height;
+    /* FIX: font->width is 0 for proportional fonts, use stringwidth instead */
+    charw = stringwidth(font, "M");
+    charh = font->height;
+    if(charw <= 0)
+        charw = 10;
+    if(charh <= 0)
+        charh = 13;
+
+    cols = Dx(screen->r) / charw;
+    rows = Dy(screen->r) / charh;
 
     if(cols <= 0)
         cols = 1;
@@ -52,22 +59,22 @@ drawframe(void)
     int len = strlen(chars);
 
     for(int i = 0; i < cols; i++){
-        int x = screen->r.min.x + i * font->width;
-        int y = screen->r.min.y + drops[i] * font->height;
+        int x = screen->r.min.x + i * charw;
+        int y = screen->r.min.y + drops[i] * charh;
         Point p = Pt(x, y);
 
         int prev = drops[i] - 1;
         if(prev >= 0 && prev < rows){
-            Point prevp = Pt(x, screen->r.min.y + prev * font->height);
+            Point prevp = Pt(x, screen->r.min.y + prev * charh);
             buf[0] = chars[nrand(len)];
-            draw(screen, Rect(prevp.x, prevp.y, prevp.x + font->width, prevp.y + font->height), bg, nil, ZP);
+            draw(screen, Rect(prevp.x, prevp.y, prevp.x + charw, prevp.y + charh), bg, nil, ZP);
             string(screen, prevp, fg, ZP, font, buf);
         }
 
         int tail = drops[i] - 12;
         if(tail >= 0 && tail < rows){
-            Point tailp = Pt(x, screen->r.min.y + tail * font->height);
-            draw(screen, Rect(tailp.x, tailp.y, tailp.x + font->width, tailp.y + font->height), bg, nil, ZP);
+            Point tailp = Pt(x, screen->r.min.y + tail * charh);
+            draw(screen, Rect(tailp.x, tailp.y, tailp.x + charw, tailp.y + charh), bg, nil, ZP);
         }
 
         buf[0] = chars[nrand(len)];
@@ -121,4 +128,3 @@ main(int argc, char *argv[])
         drawframe();
     }
 }
-        
