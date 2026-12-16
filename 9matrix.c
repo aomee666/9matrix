@@ -106,6 +106,11 @@ main(int argc, char *argv[])
     Event e;
     for(;;){
         int n = event(&e);
+
+        /* THIS WAS THE BUG - you have to handle resize */
+        if(n & Eresize){
+            eresized(1);
+        }
         if(n & Ekeyboard){
             if(e.kbdc == 'q' || e.kbdc == 0x1b)
                 exits(nil);
@@ -114,7 +119,6 @@ main(int argc, char *argv[])
             if(e.mouse.buttons & 4)
                 exits(nil);
         }
-        /* timer or any event, draw a frame */
         drawframe();
     }
 }
