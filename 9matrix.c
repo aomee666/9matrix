@@ -1,7 +1,6 @@
 #include <u.h>
 #include <libc.h>
 #include <draw.h>
-#include <event.h>
 
 Image *fg, *bg, *head;
 int *drops;
@@ -57,7 +56,6 @@ main(int argc, char *argv[])
         sysfatal("allocimage failed");
 
     eresized(0);
-    einit(Emouse|Ekeyboard);
 
     char buf[2];
     buf[1] = 0;
@@ -69,13 +67,11 @@ main(int argc, char *argv[])
             continue;
         }
 
-        /* draw one step */
         for(int i = 0; i < cols; i++){
             int x = screen->r.min.x + i * font->width;
             int y = screen->r.min.y + drops[i] * font->height;
             Point p = Pt(x, y);
 
-            /* dim the previous char */
             int prev = drops[i] - 1;
             if(prev >= 0 && prev < rows){
                 Point prevp = Pt(x, screen->r.min.y + prev * font->height);
@@ -84,32 +80,21 @@ main(int argc, char *argv[])
                 string(screen, prevp, fg, ZP, font, buf);
             }
 
-            /* erase tail */
             int tail = drops[i] - 12;
             if(tail >= 0 && tail < rows){
                 Point tailp = Pt(x, screen->r.min.y + tail * font->height);
                 draw(screen, Rect(tailp.x, tailp.y, tailp.x + font->width, tailp.y + font->height), bg, nil, ZP);
             }
 
-            /* draw bright head */
             buf[0] = chars[nrand(len)];
             string(screen, p, head, ZP, font, buf);
 
-            /* move down, wrap safely - rows is never 0 here */
             drops[i] = (drops[i] + 1) % rows;
             if(nrand(100) > 98)
                 drops[i] = 0;
         }
 
         flushimage(display, 1);
-
-        /* exit on q or ESC */
-        if(nbrecv(event->c, nil) > 0){
-            if(event->kbdc == 'q' || event->kbdc == 0x1b)
-                exits(nil);
-            if(event->kind == Emouse && event->mouse.buttons & 4)
-                exits(nil);
-        }
         sleep(65);
     }
 }
